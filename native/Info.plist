@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Diffr</string>
+    <key>CFBundleDisplayName</key><string>Diffr</string>
+    <key>CFBundleIdentifier</key><string>uk.co.diffr.native</string>
+    <key>CFBundleExecutable</key><string>Diffr</string>
+    <key>CFBundleIconFile</key><string>Diffr.icns</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>2.2.3</string>
+    <key>CFBundleVersion</key><string>10</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSSupportsAutomaticTermination</key><false/>
+    <key>NSHumanReadableCopyright</key><string>Diffr</string>
+</dict>
+</plist>

@@ -27,6 +27,33 @@ enum DiffPalette {
     ]
 }
 
+// Native boxes resolve their semantic colours when the appearance changes.
+final class SurfaceBox: NSBox {
+    var surfaceColour: NSColor = .controlBackgroundColor { didSet { refreshSurface() } }
+    var surfaceOpacity: CGFloat = 1 { didSet { refreshSurface() } }
+
+    init() {
+        super.init(frame: .zero)
+        boxType = .custom
+        titlePosition = .noTitle
+        borderWidth = 1
+        cornerRadius = 12
+        contentViewMargins = .zero
+        refreshSurface()
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshSurface()
+    }
+    private func refreshSurface() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            fillColor = (surfaceColour.usingColorSpace(.deviceRGB) ?? surfaceColour).withAlphaComponent(surfaceOpacity)
+            borderColor = NSColor.separatorColor.withAlphaComponent(0.45)
+        }
+    }
+}
+
 final class CodeTextView: NSTextView {
     var openFile: ((URL) -> Void)?
     var unfoldBeforeEdit: (() -> Void)?
@@ -303,6 +330,8 @@ final class EditorPane: NSView, NSTextViewDelegate {
     var ruler: LineRuler!
     var comparison: Comparison?
     var changed: (() -> Void)?
+    var openRequested: (() -> Void)?
+    var saveRequested: (() -> Void)?
     var scrolled: ((EditorPane) -> Void)?
     var foldToggled: ((EditorPane, Int, Bool) -> Void)?
     weak var peer: EditorPane?
@@ -340,6 +369,10 @@ final class EditorPane: NSView, NSTextViewDelegate {
         text.usesFindBar = true
         text.isIncrementalSearchingEnabled = true
         text.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 3
+        text.defaultParagraphStyle = paragraph
+        text.typingAttributes[.paragraphStyle] = paragraph
         text.textColor = .textColor
         text.backgroundColor = .textBackgroundColor
         text.drawsBackground = true
@@ -369,15 +402,28 @@ final class EditorPane: NSView, NSTextViewDelegate {
         scroll.rulersVisible = true
 
         title.stringValue = original ? "Original text" : "Modified text"
-        title.font = .systemFont(ofSize: 13, weight: .medium)
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.lineBreakMode = .byTruncatingMiddle
         meta.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         meta.textColor = .secondaryLabelColor
-        let document = NSImageView(image: NSImage(systemSymbolName: original ? "doc.text" : "doc.text.fill", accessibilityDescription: nil)!)
-        document.contentTintColor = .secondaryLabelColor
-        document.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular)
-        document.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        let tint: NSColor = original ? .systemRed : .systemGreen
+        let document = SurfaceBox()
+        document.cornerRadius = 8
+        document.borderWidth = 0
+        document.surfaceColour = tint
+        document.surfaceOpacity = 0.09
+        let letter = NSTextField(labelWithString: original ? "A" : "B")
+        letter.font = .monospacedSystemFont(ofSize: 12, weight: .semibold)
+        letter.textColor = tint
+        document.contentView?.addSubview(letter)
+        letter.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            document.widthAnchor.constraint(equalToConstant: 30),
+            document.heightAnchor.constraint(equalToConstant: 32),
+            letter.centerXAnchor.constraint(equalTo: document.contentView!.centerXAnchor),
+            letter.centerYAnchor.constraint(equalTo: document.contentView!.centerYAnchor)
+        ])
         let role = NSTextField(labelWithString: original ? "ORIGINAL" : "MODIFIED")
         role.font = .systemFont(ofSize: 9, weight: .semibold)
         role.textColor = .secondaryLabelColor
@@ -385,12 +431,23 @@ final class EditorPane: NSView, NSTextViewDelegate {
         labels.orientation = .vertical
         labels.alignment = .leading
         labels.spacing = 4
-        let header = NSVisualEffectView()
-        header.material = .headerView
-        header.blendingMode = .withinWindow
-        header.state = .followsWindowActiveState
-        let headerContent = NSStackView(views: [document, labels, NSView(), meta])
+        labels.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let open = headerButton("folder", label: original ? "Open original…" : "Open modified…", action: #selector(openDocument))
+        let save = headerButton("square.and.arrow.down", label: original ? "Save original as…" : "Save modified as…", action: #selector(saveDocument))
+        let actions = NSStackView(views: [open, save])
+        actions.spacing = 2
+        let header = NSView()
+        let headerContent = NSStackView(views: [document, labels, NSView(), meta, actions])
         headerContent.spacing = 10
+        let rule = NSBox()
+        rule.boxType = .separator
+        header.addSubview(rule)
+        rule.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            rule.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            rule.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            rule.bottomAnchor.constraint(equalTo: header.bottomAnchor)
+        ])
         header.addSubview(headerContent)
         headerContent.translatesAutoresizingMaskIntoConstraints = false
         addSubview(header)
@@ -399,10 +456,10 @@ final class EditorPane: NSView, NSTextViewDelegate {
         header.translatesAutoresizingMaskIntoConstraints = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         minimap.translatesAutoresizingMaskIntoConstraints = false
-        minimapWidth = minimap.widthAnchor.constraint(equalToConstant: 76)
+        minimapWidth = minimap.widthAnchor.constraint(equalToConstant: 60)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: topAnchor), header.leadingAnchor.constraint(equalTo: leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: trailingAnchor), header.heightAnchor.constraint(equalToConstant: 64),
+            header.trailingAnchor.constraint(equalTo: trailingAnchor), header.heightAnchor.constraint(equalToConstant: 72),
             headerContent.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 18),
             headerContent.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -18),
             headerContent.centerYAnchor.constraint(equalTo: header.centerYAnchor),
@@ -422,6 +479,20 @@ final class EditorPane: NSView, NSTextViewDelegate {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+
+    private func headerButton(_ symbol: String, label: String, action: Selector) -> NSButton {
+        let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: label)!, target: self, action: action)
+        button.isBordered = false
+        button.contentTintColor = .secondaryLabelColor
+        button.imageScaling = .scaleProportionallyDown
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        return button
+    }
+    @objc private func openDocument() { openRequested?() }
+    @objc private func saveDocument() { saveRequested?() }
 
     func textDidChange(_ notification: Notification) {
         invalidateComparison()
@@ -521,7 +592,7 @@ final class EditorPane: NSView, NSTextViewDelegate {
     func setMinimapVisible(_ visible: Bool) {
         guard minimap.isHidden == visible else { return }
         minimap.isHidden = !visible
-        minimapWidth.constant = visible ? 76 : 0
+        minimapWidth.constant = visible ? 60 : 0
         minimap.comparisonChanged()
     }
     func visibleLineRange() -> Range<Int> {

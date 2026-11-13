@@ -6,7 +6,7 @@ Diffr is an editable, side-by-side text and code comparison tool for macOS. It w
 
 The app uses AppKit (`NSTextView`, native menus, toolbars, file panels and system appearance) with a dependency-free Rust engine linked directly into the executable.
 
-The macOS interface uses a translucent window, the system's glass sidebar and toolbar, a collapsible changes list, and native split view controllers. The sidebar combines an accent-coloured similarity summary, tinted change totals and change-type icons with native list selection. Comparison detail sits in a segmented toolbar control; language, normalisation and editor settings are in the Options popover. Materials, colours and controls follow the system appearance and accessibility settings.
+The macOS interface uses a translucent window, the system's glass sidebar and toolbar, a collapsible changes list, and native split view controllers. The sidebar groups similarity and colour-coded change totals in one summary card, with numbered change types and native list selection below. A rounded, inset workspace frames the two editors; each header has an A/B marker, a filename, line count and direct open/save actions. Comparison detail sits in a segmented toolbar control; language, normalisation and editor settings are in the Options popover. Materials, colours and controls follow the system appearance and accessibility settings.
 
 Click the Appearance button to switch between Light and Dark. Its menu, also available under View → Appearance, offers System, Light and Dark. The app remembers the choice and applies it to its windows, menus, editors and minimaps.
 

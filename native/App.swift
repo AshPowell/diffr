@@ -60,16 +60,14 @@ export function SearchResults({ items, query, pageSize = 10 }) {
 
 final class MetricView: NSView {
     let number = NSTextField(labelWithString: "—")
-    private let colour: NSColor
     init(_ label: String, symbol: String, colour: NSColor) {
-        self.colour = colour
         super.init(frame: .zero)
         let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil)!)
         icon.contentTintColor = colour
         let caption = NSTextField(labelWithString: label)
         caption.font = .systemFont(ofSize: 10)
         caption.textColor = .secondaryLabelColor
-        number.font = .monospacedDigitSystemFont(ofSize: 20, weight: .semibold)
+        number.font = .monospacedDigitSystemFont(ofSize: 19, weight: .semibold)
         number.textColor = colour
         icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
         let captionRow = NSStackView(views: [icon, caption])
@@ -81,23 +79,15 @@ final class MetricView: NSView {
         addSubview(content)
         content.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 9),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             content.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -6),
-            content.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10)
+            content.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
         ])
         setAccessibilityElement(true)
         setAccessibilityLabel(label)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    override func draw(_ dirtyRect: NSRect) {
-        colour.withAlphaComponent(0.10).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
-    }
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        needsDisplay = true
-    }
     func update(_ value: String) { number.stringValue = value; setAccessibilityValue(value) }
 }
 
@@ -169,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
     let status = NSTextField(labelWithString: "Ready")
     let position = NSTextField(labelWithString: "No changes")
     let indexHeading = NSTextField(labelWithString: "Changes")
+    let indexCount = NSTextField(labelWithString: "0")
     let emptyIndex = NSTextField(wrappingLabelWithString: "Your texts match.")
     let table = NSTableView()
     let spinner = NSProgressIndicator()
@@ -205,6 +196,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         modified.scrolled = { [weak self] pane in self?.linkScroll(from: pane) }
         original.peer = modified
         modified.peer = original
+        original.openRequested = { [weak self] in self?.openOriginal() }
+        modified.openRequested = { [weak self] in self?.openModified() }
+        original.saveRequested = { [weak self] in self?.saveOriginal() }
+        modified.saveRequested = { [weak self] in self?.saveModified() }
         for pane in [original, modified] {
             pane.changeSelected = { [weak self] index in self?.selectChange(index) }
             pane.foldAllRequested = { [weak self] collapsed in
@@ -294,19 +289,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         contentController.addChild(editorController)
         let editors = editorController.view
         let footer = makeFooter()
-        content.addSubview(editors)
+        let workspace = SurfaceBox()
+        workspace.surfaceColour = .textBackgroundColor
+        workspace.contentView = editors
+        editors.wantsLayer = true
+        editors.layer?.cornerRadius = 11
+        editors.layer?.masksToBounds = true
+        content.addSubview(workspace)
         content.addSubview(footer)
-        editors.translatesAutoresizingMaskIntoConstraints = false
+        workspace.translatesAutoresizingMaskIntoConstraints = false
         footer.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            editors.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor),
-            editors.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor),
-            editors.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor),
-            editors.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            workspace.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            workspace.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+            workspace.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor, constant: 12),
+            workspace.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -8),
             footer.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor),
             footer.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor),
             footer.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            footer.heightAnchor.constraint(equalToConstant: 30)
+            footer.heightAnchor.constraint(equalToConstant: 32)
         ])
         let contentItem = NSSplitViewItem(viewController: contentController)
         contentItem.minimumThickness = 560
@@ -402,10 +403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         return view
     }
     func makeFooter() -> NSView {
-        let footer = NSVisualEffectView()
-        footer.material = .headerView
-        footer.blendingMode = .withinWindow
-        footer.state = .followsWindowActiveState
+        let footer = NSView()
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
@@ -434,15 +432,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         // NSSplitViewItem supplies the native glass. A legacy sidebar material
         // here would cover it and flatten the window's colour and depth.
         let sidebar = NSView(frame: NSRect(x: 0, y: 0, width: 270, height: 800))
-        let title = label("Comparison", size: 17, weight: .semibold)
-        let symbol = NSImageView(image: NSImage(systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: nil)!)
-        symbol.contentTintColor = .controlAccentColor
-        symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 20, weight: .medium)
-        let titleRow = NSStackView(views: [symbol, title])
-        titleRow.spacing = 10
-        similarityValue.font = .monospacedDigitSystemFont(ofSize: 24, weight: .semibold)
-        similarityValue.textColor = .controlAccentColor
-        let similarityRow = NSStackView(views: [label("Similarity", size: 12, weight: .medium), NSView(), similarityValue])
+        let title = label("Comparison", size: 19, weight: .semibold)
+        let subtitle = label("Original → Modified", size: 11, colour: .secondaryLabelColor)
+        similarityValue.font = .monospacedDigitSystemFont(ofSize: 30, weight: .semibold)
+        similarityValue.textColor = .labelColor
+        let similarityRow = NSStackView(views: [label("Similarity", size: 12, weight: .medium, colour: .secondaryLabelColor), NSView(), similarityValue])
         similarityBar.style = .bar
         similarityBar.isIndeterminate = false
         similarityBar.minValue = 0
@@ -450,25 +444,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         similarityBar.controlSize = .small
         let counts = NSStackView(views: metrics)
         counts.distribution = .fillEqually
-        counts.spacing = 6
-        indexHeading.font = .systemFont(ofSize: 11, weight: .semibold)
-        indexHeading.textColor = .secondaryLabelColor
-        let header = NSStackView(views: [titleRow, similarityRow, similarityBar, counts, separator(), indexHeading])
+        counts.spacing = 8
+        let rule = separator()
+        let summaryContent = NSStackView(views: [similarityRow, similarityBar, rule, counts])
+        summaryContent.orientation = .vertical
+        summaryContent.alignment = .leading
+        summaryContent.spacing = 14
+        summaryContent.setCustomSpacing(8, after: similarityRow)
+        let summary = SurfaceBox()
+        summary.surfaceColour = .controlBackgroundColor
+        summary.surfaceOpacity = 0.55
+        summary.contentView?.addSubview(summaryContent)
+        summaryContent.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            summaryContent.leadingAnchor.constraint(equalTo: summary.contentView!.leadingAnchor, constant: 14),
+            summaryContent.trailingAnchor.constraint(equalTo: summary.contentView!.trailingAnchor, constant: -14),
+            summaryContent.topAnchor.constraint(equalTo: summary.contentView!.topAnchor, constant: 14),
+            summaryContent.bottomAnchor.constraint(equalTo: summary.contentView!.bottomAnchor, constant: -14)
+        ])
+        for view in [similarityRow, similarityBar, rule, counts] {
+            view.widthAnchor.constraint(equalTo: summaryContent.widthAnchor).isActive = true
+        }
+        indexHeading.font = .systemFont(ofSize: 12, weight: .semibold)
+        indexCount.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+        indexCount.textColor = .secondaryLabelColor
+        let changesRow = NSStackView(views: [indexHeading, NSView(), indexCount])
+        let header = NSStackView(views: [title, subtitle, summary, changesRow])
         header.orientation = .vertical
         header.alignment = .leading
         header.distribution = .fill
-        header.spacing = 12
-        header.setCustomSpacing(24, after: titleRow)
-        header.setCustomSpacing(6, after: similarityRow)
-        header.setCustomSpacing(16, after: similarityBar)
-        header.setCustomSpacing(18, after: counts)
-        for view in [similarityRow, similarityBar, counts, header.arrangedSubviews[4]] {
-            view.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
-        }
+        header.spacing = 6
+        header.setCustomSpacing(20, after: subtitle)
+        header.setCustomSpacing(24, after: summary)
+        summary.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
+        changesRow.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("change"))
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 60
+        table.rowHeight = 62
         table.intercellSpacing = NSSize(width: 0, height: 4)
         table.style = .sourceList
         table.backgroundColor = .clear
@@ -491,7 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         NSLayoutConstraint.activate([
             header.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 16),
             header.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -16),
-            header.topAnchor.constraint(equalTo: sidebar.safeAreaLayoutGuide.topAnchor, constant: 20),
+            header.topAnchor.constraint(equalTo: sidebar.safeAreaLayoutGuide.topAnchor, constant: 22),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 10),
             scroll.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 4),
             scroll.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -4),
@@ -683,6 +696,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         updateNavigation()
         emptyIndex.stringValue = "Comparing…"
         emptyIndex.isHidden = false
+        indexCount.stringValue = "—"
         metrics.forEach { $0.update("—") }
         similarityValue.stringValue = "—"
         similarityBar.doubleValue = 0
@@ -724,7 +738,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         for (index, value) in values.enumerated() { metrics[index].update(value.formatted()) }
         similarityValue.stringValue = "\(s.similarity)%"
         similarityBar.doubleValue = Double(s.similarity)
-        indexHeading.stringValue = "Changes · \(s.hunk_count.formatted())"
+        indexCount.stringValue = s.hunk_count.formatted()
         emptyIndex.stringValue = "✓ Your texts match."
         emptyIndex.isHidden = s.hunk_count > 0
         table.reloadData()
@@ -740,9 +754,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         let cell = (tableView.makeView(withIdentifier: id, owner: self) as? ChangeCell) ?? ChangeCell()
         cell.identifier = id
         let hunk = comparison.hunks[row]
-        cell.heading.stringValue = "Change \(row + 1)"
         let added = hunk.before_lines == 0
         let removed = hunk.after_lines == 0
+        cell.heading.stringValue = "\(row + 1). \(added ? "Added" : removed ? "Removed" : "Modified")"
         cell.changeColour = added ? .systemGreen : (removed ? .systemRed : .systemOrange)
         cell.icon.image = NSImage(systemSymbolName: added ? "plus" : (removed ? "minus" : "arrow.left.arrow.right"), accessibilityDescription: nil)
         cell.detail.stringValue = "L\(hunk.before_line + 1) → L\(hunk.after_line + 1)"

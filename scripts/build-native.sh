@@ -16,8 +16,10 @@ export MACOSX_DEPLOYMENT_TARGET=26.0
 export CARGO_TARGET_DIR="$project_root/build/rust"
 app="$project_root/build/native/Diffr.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$project_root/build/swift-cache"
-cargo build --manifest-path engine/Cargo.toml --release --locked --offline --target "$rust_target"
+cargo rustc --manifest-path engine/Cargo.toml --release --locked --offline --target "$rust_target" -- \
+    --remap-path-prefix "$HOME=/local" --remap-path-prefix "$project_root=/diffr"
 xcrun swiftc -O -whole-module-optimization -warnings-as-errors -swift-version 5 \
+    -file-prefix-map "$project_root=/diffr" \
     -target "$architecture-apple-macosx26.0" \
     -module-cache-path "$project_root/build/swift-cache" \
     -import-objc-header native/DiffrBridge.h \
@@ -28,5 +30,10 @@ xcrun swiftc -O -whole-module-optimization -warnings-as-errors -swift-version 5 
 cp native/Info.plist "$app/Contents/Info.plist"
 cp native/Resources/Diffr.icns "$app/Contents/Resources/Diffr.icns"
 codesign --force --sign - "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" "$project_root/build/native/Diffr.zip"
+# Only replace the archive after inspecting its contents, including the binary.
+archive="$(mktemp -d "$project_root/build/native/package.XXXXXX")/Diffr.zip"
+ditto -c -k --norsrc --noextattr --keepParent "$app" "$archive"
+python3 scripts/check-release.py "$archive"
+mv "$archive" "$project_root/build/native/Diffr.zip"
+rmdir "$(dirname "$archive")"
 echo "Built $app"

@@ -311,7 +311,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTo
         ])
         let contentItem = NSSplitViewItem(viewController: contentController)
         contentItem.minimumThickness = 560
+        // macOS 26 provides this property even when building with the 15.x SDK.
+        #if compiler(>=6.2)
         contentItem.automaticallyAdjustsSafeAreaInsets = true
+        #else
+        contentItem.setValue(true, forKey: "automaticallyAdjustsSafeAreaInsets")
+        #endif
         splitController.addSplitViewItem(contentItem)
         let split = splitController.view
         backdrop.addSubview(split)

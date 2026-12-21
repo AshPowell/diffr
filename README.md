@@ -1,49 +1,75 @@
-# Diffr
+<p align="center">
+  <img src="native/Resources/Diffr.png" width="112" alt="">
+</p>
 
-Diffr is an editable, side-by-side text and code comparison tool for macOS. It works offline.
+<h1 align="center">Diffr</h1>
 
-## Native macOS app
+<p align="center">
+  Compare text and code side by side on your Mac.<br>
+  Edit either version and bring across the changes you want to keep.
+</p>
 
-The app uses AppKit (`NSTextView`, native menus, toolbars, file panels and system appearance) with a dependency-free Rust engine linked directly into the executable.
+<p align="center">
+  <strong><a href="https://github.com/AshPowell/diffr/releases">Download for macOS</a></strong>
+  &nbsp; · &nbsp; <a href="#installation">Installation</a>
+  &nbsp; · &nbsp; <a href="#keyboard-shortcuts">Keyboard shortcuts</a>
+</p>
 
-The macOS interface uses a translucent window, the system's glass sidebar and toolbar, a collapsible changes list, and native split view controllers. The sidebar groups similarity and colour-coded change totals in one summary card, with numbered change types and native list selection below. A rounded, inset workspace frames the two editors; each header has an A/B marker, a filename, line count and direct open/save actions. Comparison detail sits in a segmented toolbar control; language, normalisation and editor settings are in the Options popover. Materials, colours and controls follow the system appearance and accessibility settings.
+<p align="center">macOS 26 or later &nbsp; · &nbsp; Apple silicon and Intel &nbsp; · &nbsp; Works offline</p>
 
-Click the Appearance button to switch between Light and Dark. Its menu, also available under View → Appearance, offers System, Light and Dark. The app remembers the choice and applies it to its windows, menus, editors and minimaps.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/diffr-dark.png">
+  <img src="docs/screenshots/diffr-light.png" width="100%" alt="Diffr comparing two versions of search.js, with changes listed in the sidebar and highlighted in both editors.">
+</picture>
 
-The editors and line-number gutters use opaque system text backgrounds for readability. Small plus/minus buttons beside foldable lines collapse or expand blocks. Folding is also available from the Comparison menu: ⌥⌘L toggles the block on the current line, and ⌥⌘[ / ⌥⌘] fold or unfold all blocks.
+## Compare two versions
 
-Diffs use GitHub-style red and green backgrounds across changed lines and their gutters, with stronger backgrounds and contrasting text over the exact changed characters or words. Wrapped lines retain their background across every visual row. Diff and syntax colours adapt to Light and Dark appearance.
+Drop a file into each editor or paste in two snippets. Diffr updates the comparison as you type. Your text stays on your Mac.
 
-Each editor has a code minimap with green additions, red removals, amber modifications and a shaded viewport. Click a change to jump to it, drag the viewport to scroll, or use the arrow keys while the minimap has focus to move between changes. The minimap follows linked scrolling and can be hidden in Options. Rust generates compact line silhouettes, and the native app caches a bounded background raster so scrolling only updates the viewport overlay.
+- **Spot small edits.** Switch between Characters, Words and Lines to see exactly what changed. Ignore case, whitespace or blank lines when formatting gets in the way.
+- **Review long files.** Jump to a change from the sidebar or either minimap. Linked scrolling keeps the two versions together, and folding lets you hide blocks you’ve already read.
+- **Keep the parts you want.** Right-click a highlight to copy a change across, restore deleted text or undo an addition. You can undo edits and save each side separately.
 
-Right-click an editor for diff tools: select or copy the clicked change, apply it to the other side or restore the other version, navigate changes, and collapse or expand code. Change replacements support Undo. Standard cut, copy, paste and find commands remain available; text-formatting menus are omitted.
+Diffr reads UTF-8 and UTF-16 text files. It highlights JavaScript, TypeScript, JSON, HTML, CSS, PHP, Python, SQL, Markdown and XML. Choose a language in **View → Comparison Options** to override automatic detection.
 
-Build with the installed Rust toolchain and Apple's Command Line Tools:
+## Installation
+
+1. Open [GitHub Releases](https://github.com/AshPowell/diffr/releases) and download the **Diffr universal ZIP** under **Assets**.
+2. Unzip it, drag **Diffr.app** into **Applications** and open it.
+3. Try the built-in comparison. Pick a change in the sidebar, right-click a highlight and copy it to the other side. Press **⌘Z** to undo.
+
+> [!IMPORTANT]
+> The app is ad hoc signed and hasn’t been notarised by Apple. If macOS can’t verify the developer, only proceed if you trust the download. After trying to open Diffr, go to **System Settings → Privacy & Security** and choose **Open Anyway** for Diffr. See [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445).
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| Open original / modified | ⌘O / ⇧⌘O |
+| Save original / modified as | ⌘S / ⇧⌘S |
+| Previous / next change | ⌃⌥↑ / ⌃⌥↓ |
+| Swap sides | ⌃⌘S |
+| Find in the active editor | ⌘F |
+| Toggle the current fold | ⌥⌘L |
+| Fold / unfold all blocks | ⌥⌘[ / ⌥⌘] |
+| Comparison options | ⌘, |
+
+## Build from source
+
+Install [Rust](https://www.rust-lang.org/tools/install) and Apple’s Command Line Tools. From the repository root, run
 
 ```sh
 bash scripts/build-native.sh
 open build/native/Diffr.app
 ```
 
-The build produces `build/native/Diffr.app` and `build/native/Diffr.zip`. It builds for the current Mac's architecture, requires macOS 26, and uses an ad hoc signature for local use. The supplied Homebrew Rust standard library targets macOS 26; the bundle's minimum version matches that requirement. Distribution to other Macs requires your own Developer ID signing and notarisation.
+The script builds for your Mac’s processor and also creates `build/native/Diffr.zip`. The [Swift and AppKit interface](native/) links directly to the [Rust comparison engine](engine/).
 
-Features:
+<details>
+<summary>How the comparison works</summary>
 
-- Editable original and modified panes, native undo/redo, search and line numbers.
-- Character, word and line comparison; ignore case, whitespace or blank lines.
-- Syntax colours, automatic or explicit language selection, wrapping and linked scrolling.
-- Code folding with an ellipsis, change navigation, and a reusable table of changes.
-- Open and save UTF-8 or UTF-16 files, or drop a file into either editor.
-- Sample, swap and clear actions; comparison settings persist between launches.
+Diffr compares lines first, then refines each changed region by word or character. It runs in the background after a 120 ms pause in typing. A new edit cancels the previous comparison.
 
-Comparisons and syntax scanning run on a background queue after a 120 ms editing pause. New edits cancel stale work, and stale results cannot replace the current comparison. The line comparison uses patience anchors with exact LCS for small repeated regions; character and word details refine individual changed regions. Work and matrix memory have fixed budgets. Complex regions receive broader, valid replacement highlights, indicated in the status bar.
+The similarity score estimates how much text the two sides share using UTF-16 offsets. It measures text, so two functions that behave identically can still score differently. For unusually complex changes, Diffr limits the work it does and flags broader highlights in the status bar.
 
-The change table reuses its rows, and the editors apply syntax and difference colours only around the viewport. Rust owns immutable result buffers; AppKit reads them directly through a small C interface using UTF-16 offsets. Folding changes glyph display without changing the backing document; typing or jumping to a change unfolds it. Syntax colours and structural folds use a lightweight lexer, and auto detection is heuristic. Similarity estimates the proportion of changed UTF-16 text, rather than semantic similarity.
-
-## Project layout
-
-- `native/`: AppKit interface, Swift sources, C bridge and app metadata.
-- `native/Resources/`: macOS app icon (`Diffr.icns`) and master image (`Diffr.png`).
-- `engine/`: dependency-free Rust comparison engine and Cargo manifest.
-- `scripts/build-native.sh`: native build, local signing and ZIP packaging.
-- `build/`: generated native app, ZIP and compiler caches; ignored by version control.
+</details>

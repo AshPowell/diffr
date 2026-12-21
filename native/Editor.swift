@@ -510,8 +510,10 @@ final class EditorPane: NSView, NSTextViewDelegate {
         let range = NSRange(location: 0, length: text.textStorage!.length)
         text.insertText(value, replacementRange: range)
         text.setSelectedRange(NSRange(location: 0, length: 0))
-        scroll.contentView.scroll(to: .zero)
-        scroll.reflectScrolledClipView(scroll.contentView)
+        // The vertical ruler occupies the clip view's leading inset.
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: -clip.contentInsets.left, y: -clip.contentInsets.top))
+        scroll.reflectScrolledClipView(clip)
     }
     func setWrap(_ enabled: Bool) {
         text.isHorizontallyResizable = !enabled

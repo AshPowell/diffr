@@ -114,7 +114,7 @@ extension EditorPane {
             }
         }
         menu.addItem(.separator())
-        let foldLine = snapshot.flatMap { foldLine(at: position, in: $0) }
+        let foldLine = snapshot.flatMap { self.foldLine(at: position, in: $0) }
         let folded = foldLine.flatMap { foldRange(onLine: $0) }.map { isFolded($0.location) } ?? false
         menu.addTool(folded ? "Expand Block" : "Collapse Block", symbol: folded ? "plus.square" : "minus.square", enabled: foldLine != nil) { [weak self] in
             guard let self, let snapshot, self.comparison === snapshot, let foldLine,

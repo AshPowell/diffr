@@ -73,3 +73,7 @@ Diffr compares lines first, then refines each changed region by word or characte
 The similarity score estimates how much text the two sides share using UTF-16 offsets. It measures text, so two functions that behave identically can still score differently. For unusually complex changes, Diffr limits the work it does and flags broader highlights in the status bar.
 
 </details>
+
+## Licence
+
+Diffr is available under the [MIT Licence](LICENSE).

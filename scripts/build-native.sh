@@ -29,6 +29,7 @@ xcrun swiftc -O -whole-module-optimization -warnings-as-errors -swift-version 5 
     -o "$app/Contents/MacOS/Diffr"
 cp native/Info.plist "$app/Contents/Info.plist"
 cp native/Resources/Diffr.icns "$app/Contents/Resources/Diffr.icns"
+cp LICENSE "$app/Contents/Resources/LICENSE"
 codesign --force --sign - "$app"
 # Only replace the archive after inspecting its contents, including the binary.
 archive="$(mktemp -d "$project_root/build/native/package.XXXXXX")/Diffr.zip"

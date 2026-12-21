@@ -6,7 +6,8 @@ from pathlib import Path
 
 CONTENTS = "Diffr.app/Contents/"
 FILES = {CONTENTS + name for name in (
-    "Info.plist", "MacOS/Diffr", "Resources/Diffr.icns", "_CodeSignature/CodeResources"
+    "Info.plist", "MacOS/Diffr", "Resources/Diffr.icns", "Resources/LICENSE",
+    "_CodeSignature/CodeResources"
 )}
 DIRECTORIES = {str(parent) + "/" for name in FILES for parent in Path(name).parents
                if str(parent) != "."}
@@ -32,6 +33,9 @@ def verify(path):
         if (set(names) - DIRECTORIES != FILES or len(names) != len(set(names))
                 or archive.comment):
             raise SystemExit("Unexpected ZIP contents or comment.")
+        licence = Path(__file__).resolve().parents[1] / "LICENSE"
+        if archive.read(CONTENTS + "Resources/LICENSE") != licence.read_bytes():
+            raise SystemExit("Bundled licence differs from the repository LICENSE.")
         for item in archive.infolist():
             if item.comment or (item.external_attr >> 16) & 0o170000 == 0o120000:
                 raise SystemExit("Unexpected ZIP comment or symbolic link.")
